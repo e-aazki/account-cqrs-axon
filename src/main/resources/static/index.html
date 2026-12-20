@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suivi Temps Reel (SSE) - CQRS &amp; Event Sourcing</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+        h1 { margin-bottom: 0.25rem; }
+        .subtitle { color: #6b7280; margin-top: 0; }
+        .bar { display: flex; gap: 0.5rem; margin: 1.5rem 0; }
+        input { flex: 1; padding: 0.6rem 0.8rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.95rem; }
+        button { padding: 0.6rem 1.1rem; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+        button.secondary { background: #dc2626; }
+        .status { font-size: 0.9rem; margin-bottom: 1rem; color: #374151; }
+        table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+        th, td { padding: 0.65rem; border-bottom: 1px solid #e5e7eb; text-align: left; }
+        th { background: #f9fafb; }
+        .CREDIT { color: #15803d; font-weight: 600; }
+        .DEBIT { color: #b91c1c; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <h1>Suivi Temps Reel des Operations (SSE)</h1>
+    <p class="subtitle">
+        Spring Boot 4.1.3 &middot; Axon Framework &middot; Reactor Flux &middot;
+        <a href="/swagger-ui.html" target="_blank">Ouvrir Swagger UI</a>
+    </p>
+
+    <div class="bar">
+        <input id="accountId" type="text" placeholder="Saisir l'ID du compte a surveiller (UUID)..." />
+        <button id="connectBtn">Ecouter (SSE)</button>
+        <button id="disconnectBtn" class="secondary">Arreter</button>
+    </div>
+
+    <div id="status" class="status">Statut : Deconnecte</div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID Operation</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Montant</th>
+                <th>Devise</th>
+                <th>Nouveau Solde</th>
+            </tr>
+        </thead>
+        <tbody id="eventsBody"></tbody>
+    </table>
+
+    <script>
+        let eventSource = null;
+        const statusEl = document.getElementById('status');
+        const tbody = document.getElementById('eventsBody');
+
+        document.getElementById('connectBtn').addEventListener('click', () => {
+            const accountId = document.getElementById('accountId').value.trim();
+            if (!accountId) return;
+            if (eventSource) eventSource.close();
+
+            statusEl.textContent = 'Statut : Connexion au flux SSE pour ' + accountId + '...';
+            eventSource = new EventSource('/query/accounts/watch/' + encodeURIComponent(accountId));
+
+            eventSource.onopen = () => {
+                statusEl.textContent = 'Statut : Connecte au flux SSE (' + accountId + ')';
+            };
+
+            eventSource.onmessage = (event) => {
+                const op = JSON.parse(event.data);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${op.id ?? ''}</td>
+                    <td>${op.date ?? ''}</td>
+                    <td class="${op.type ?? ''}">${op.type ?? ''}</td>
+                    <td>${op.amount ?? ''}</td>
+                    <td>${op.currency ?? ''}</td>
+                    <td>${op.account ? op.account.balance : ''}</td>
+                `;
+                tbody.prepend(tr);
+            };
+
+            eventSource.onerror = () => {
+                statusEl.textContent = 'Statut : Connexion interrompue ou en attente de reconnexion...';
+            };
+        });
+
+        document.getElementById('disconnectBtn').addEventListener('click', () => {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+            statusEl.textContent = 'Statut : Deconnecte';
+        });
+    </script>
+</body>
+</html>

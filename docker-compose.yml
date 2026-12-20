@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: account-cqrs-postgres
+    environment:
+      POSTGRES_DB: accounts_db
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - accounts-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d accounts_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgadmin4:
+    image: dpage/pgadmin4:latest
+    container_name: account-cqrs-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@enset.ma
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "8088:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - accounts-net
+
+  axon-server:
+    image: axoniq/axonserver:latest-jdk-21
+    container_name: account-cqrs-axon-server
+    hostname: axon-server
+    environment:
+      AXONIQ_AXONSERVER_DEVMODE_ENABLED: "true"
+      AXONIQ_AXONSERVER_STANDALONE: "true"
+    ports:
+      - "8024:8024" # Dashboard Web HTTP
+      - "8124:8124" # gRPC (connexion des microservices Axon)
+    volumes:
+      - axonserver_data:/axonserver/data
+      - axonserver_events:/axonserver/events
+      - axonserver_config:/axonserver/config
+    networks:
+      - accounts-net
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+  axonserver_data:
+  axonserver_events:
+  axonserver_config:
+
+networks:
+  accounts-net:
+    driver: bridge
