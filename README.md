@@ -13,7 +13,7 @@ Implémentation complète du TP de gestion de comptes bancaires basée sur les p
 ## Architecture du projet
 
 ```text
-src/main/java/net/youssfi/accountservice/
+src/main/java/ma/enset/accountservice/
 ├── AccountCqrsAxonApplication.java
 ├── enums/
 │   ├── AccountStatus.java               # CREATED, ACTIVATED, SUSPENDED, BLOCKED
